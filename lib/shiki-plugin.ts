@@ -115,7 +115,14 @@ function getDecorations({
         if (themes) {
           style = styleToHtml(token.htmlStyle || {})
         } else {
-          style = styleToHtml({ color: token.color || 'inherit' })
+          const tokenStyle: Record<string, string> = {
+            color: token.color || 'inherit',
+          }
+          if (token.fontStyle) {
+            if (token.fontStyle & 1) tokenStyle['font-style'] = 'italic'
+            if (token.fontStyle & 2) tokenStyle['font-weight'] = 'bold'
+          }
+          style = styleToHtml(tokenStyle)
         }
 
         const decoration = Decoration.inline(from, to, {
@@ -202,6 +209,19 @@ export function ShikiPlugin({
               fns.push(loadTheme(block.node.attrs.themes?.dark || themes.dark))
             } else {
               fns.push(loadTheme(block.node.attrs.theme))
+            }
+
+            // Detect embedded languages in markdown blocks (e.g. ```typescript)
+            const blockLang = block.node.attrs.language || ''
+            if (blockLang === 'markdown' || blockLang === 'md') {
+              const fencePattern = /^```(\w+)/gm
+              const embeddedLangs = block.node.textContent.match(fencePattern)
+              if (embeddedLangs) {
+                for (const fence of embeddedLangs) {
+                  const embedded = fence.replace(/^```/, '')
+                  fns.push(loadLanguage(embedded as BundledLanguage))
+                }
+              }
             }
 
             return fns
